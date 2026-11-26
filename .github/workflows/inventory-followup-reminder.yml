@@ -1,0 +1,29 @@
+name: 進銷存兩件未完成提醒（一次性 2026-11-27）
+
+on:
+  # 一次性：週五 08:00 台灣 = 00:00 UTC。GitHub 內建排程可能延遲，要準時可由 cron-job.org 觸發 workflow_dispatch。
+  schedule:
+    - cron: '0 0 * * 5'
+  workflow_dispatch:
+
+jobs:
+  send-reminder:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 日期鎖（只在 2026-11-27 當天發；手動觸發不受限）
+        id: guard
+        run: |
+          TODAY=$(date -u +%F)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$TODAY" != "2026-11-27" ]; then
+            echo "非 2026-11-27（今天 $TODAY），略過"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 傳送 LINE 提醒
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          curl -s -X POST https://api.line.me/v2/bot/message/push \
+            -H "Authorization: Bearer ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d '{"to": "${{ secrets.LINE_USER_ID }}", "messages": [{"type": "text", "text": "📋 兩件沒做完的進銷存（11/25 清 session 時盤出來的）：\n\n① ALLÉRIX（歐芮斯）成本×1.2 自動帶價\n先回 3 題：1.改成本基礎 OK？ 2.×1.2 出貨類型叫什麼名字（和賦源共用一個？） 3.共用檔由誰改？\n\n② 小丘客戶出貨核對\n・10/28 台南賦源診所那筆整筆還沒開\n・10/26 客戶是菀婷(×1.3)還是丘力瑋？\n・紙袋/貼紙乳液漏品項待確認\n\n明細：daily log 2026-11-25（小丘）、2026-11-15（ALLÉRIX）"}]}'
