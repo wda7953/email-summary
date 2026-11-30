@@ -14,4 +14,4 @@ jobs:
           curl -s -X POST https://api.line.me/v2/bot/message/push \
             -H "Authorization: Bearer ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}" \
             -H "Content-Type: application/json" \
-            -d '{"to": "${{ secrets.LINE_USER_ID }}", "messages": [{"type": "text", "text": "♻️ 廢棄物申報提醒：記得完成本期事業廢棄物回收申報（單月申報）。"}]}'
+            -d '{"to": "${{ secrets.LINE_USER_ID }}", "messages": [{"type": "text", "text": "♻️ 廢棄物申報提醒：記得完成本期事業廢棄物回收申報（單月申報）。\n\n申報入口：https://recycle1.moenv.gov.tw/sys/Business/Default.aspx"}]}'
