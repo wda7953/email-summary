@@ -1,0 +1,29 @@
+name: （一次性）查廢棄物申報帳密提醒
+
+on:
+  schedule:
+    - cron: '0 1 1 12 *'  # 2026-12-01 09:00 台灣時間（UTC+8）一次性
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  send-reminder:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 傳送 LINE 提醒
+        run: |
+          curl -s -X POST https://api.line.me/v2/bot/message/push \
+            -H "Authorization: Bearer ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d '{"to": "${{ secrets.LINE_USER_ID }}", "messages": [{"type": "text", "text": "🔑 提醒：查詢「廢棄物申報」的帳號密碼。\n\n申報入口：https://recycle1.moenv.gov.tw/sys/Business/Default.aspx"}]}'
+      - name: 一次性發送後自動移除本 workflow
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHA=$(gh api repos/${{ github.repository }}/contents/.github/workflows/waste-account-oneoff.yml --jq .sha)
+          gh api -X DELETE repos/${{ github.repository }}/contents/.github/workflows/waste-account-oneoff.yml \
+            -f message="chore: 一次性廢棄物帳密提醒已發送，自動移除" \
+            -f sha="$SHA" -f branch=main
