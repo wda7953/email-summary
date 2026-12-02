@@ -25,6 +25,10 @@ WUSHI_INCOME_SKIP = frozenset({"黃誼淇", "為舜的媽 林阿姨"})
 # 武士免費課學員（如 x媽媽運動）：有付出工時→算武士堂數，但收入 $0，不當漏記價提醒補價。
 WUSHI_FREE_STUDENTS = frozenset({"媽媽"})
 
+# 堂費不走「公司扣課 App」的人（堂費由老闆直接算）：仍計入收入，但「APP堂數」要扣掉。
+# olan 2026-12-02：目前是小叔叔、吳彩足。APP堂數＝抽成堂數 − 這些人的堂數＝公司 App 實際扣課數。
+WUSHI_NOT_IN_APP = frozenset({"小叔叔", "吳彩足"})
+
 # 業績回報學員（堂費由老闆直接按堂數算進 olan 薪資、App 不會有繳費紀錄）：
 # 查無 App 繳費單價時改用此指定單價計入（仍當一般武士 ×60%）。2026-11-30 加周文婕 1100。
 # key＝student_id（穩定、不怕改名）；value＝每堂單價。
@@ -59,7 +63,8 @@ def main():
     # 武士改「實際執行」認列：當月實際上課堂數 × 該生單價(App 成交價) ×60%（olan 2026-11-06）
     wushi = summarize_wushi_executed(classes, payments, year, month, id2name,
                                      WUSHI_INCOME_SKIP, WUSHI_FREE_STUDENTS,
-                                     perf_prices=WUSHI_PERF_PRICES)
+                                     perf_prices=WUSHI_PERF_PRICES,
+                                     not_in_app_names=WUSHI_NOT_IN_APP)
     # 堂數顯示不排除任何人（olan 2026-09-01 決定）
     r_sessions = count_sessions(classes, "柔力", year, month, id2name)
     w_sessions = count_sessions(classes, "武士", year, month, id2name)

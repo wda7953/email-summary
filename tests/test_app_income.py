@@ -278,26 +278,49 @@ def test_summarize_wushi_executed_payment_beats_perf_price():
     assert r["gross"] == 900 and r["counted"] == 1   # 用付款包的 900，非 perf 的 500
 
 
-def test_build_message_wushi_shows_free_line():
+def test_build_message_wushi_free_merged_into_worktime_not_listed():
+    # olan 2026-12-02：免費課不單獨列，併進「實際執行（工作時數）」= w_sessions。
     roulie = {"single": [], "package": [], "single_total": 0,
               "package_total": 0, "total": 0}
-    wushi = {"gross": 900, "income": 540, "counted": 1,
+    wushi = {"gross": 900, "income": 540, "counted": 1, "app_counted": 1,
              "free": 2, "unknown": 1, "excluded": 0}
     msg, _ = build_message(2026, 10, roulie, wushi, r_sessions=0, w_sessions=4)
-    assert "免費課 2 堂（算工時、不計收入）" in msg
+    assert "免費課" not in msg                       # 不再單列
+    assert "實際執行（工作時數）：4 堂" in msg        # 全部堂（含免費）= w_sessions
     assert "未計入 1 堂" in msg
 
 
-def test_build_message_wushi_execution_format():
+def test_build_message_wushi_four_layer_format():
+    # 四層口徑：實際執行(工時=w_sessions)／抽成堂數(counted)／費用另計(excluded)／APP堂數(app_counted)
     roulie = {"single": [], "package": [], "single_total": 0,
               "package_total": 0, "total": 10000}
-    wushi = {"gross": 5100, "income": 3060, "counted": 5, "unknown": 2, "excluded": 1}
+    wushi = {"gross": 5100, "income": 3060, "counted": 5, "app_counted": 3,
+             "unknown": 2, "excluded": 1}
     msg, _ = build_message(2026, 10, roulie, wushi, r_sessions=50, w_sessions=8)
-    assert "實際執行 5 堂" in msg
+    assert "實際執行（工作時數）：8 堂" in msg
+    assert "抽成堂數：5 堂" in msg
     assert "抽成 $3,060（×60%）" in msg
+    assert "費用另計：1 堂" in msg
+    assert "APP堂數：3 堂" in msg
     assert "未計入 2 堂" in msg
-    assert "已排除 1 堂" in msg
     assert "本月收入：$13,060" in msg
+    # 底部堂數區不重複顯示武士
+    assert "武士：8 堂" not in msg
+
+
+def test_summarize_wushi_executed_app_counted_excludes_not_in_app():
+    # 不走公司扣課 App 的人（小叔叔/吳彩足）：仍計入收入(counted)，但 app_counted 要扣掉
+    id2name = {"s1": "一般生", "sj": "小叔叔", "wu": "吳彩足"}
+    classes = [
+        {"student_id": "s1", "venue": "武士", "date": "2026-10-03", "payment_id": "p900"},
+        {"student_id": "sj", "venue": "武士", "date": "2026-10-04", "payment_id": "p900"},
+        {"student_id": "wu", "venue": "武士", "date": "2026-10-05"},  # perf_prices 計入
+    ]
+    r = summarize_wushi_executed(classes, WUSHI_PAY, 2026, 10, id2name,
+                                 perf_prices={"wu": 1000},
+                                 not_in_app_names={"小叔叔", "吳彩足"})
+    assert r["counted"] == 3            # 三堂都計入收入
+    assert r["app_counted"] == 1        # 只剩一般生走公司 App 扣課
 
 
 # ── Task 4：堂數統計 ──

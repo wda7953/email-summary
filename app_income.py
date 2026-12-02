@@ -180,7 +180,7 @@ def payment_unit_prices(payments):
 
 def summarize_wushi_executed(classes, payments, year, month, id2name,
                              skip_names=frozenset(), free_names=frozenset(),
-                             perf_prices=None):
+                             perf_prices=None, not_in_app_names=frozenset()):
     """武士收入改『實際執行』認列（olan 2026-11-06 拍板，取代舊收款認列）：
     武士收入＝Σ(當月武士實際上課堂數 × 該堂單價) ×60%。
     - 單價＝該堂課 payment_id 連結的那個付款包 總額÷堂數（olan 2026-11-06 拍板：
@@ -191,13 +191,15 @@ def summarize_wushi_executed(classes, payments, year, month, id2name,
     - perf_prices：{student_id: 單價} 業績回報學員（堂費由老闆直接按堂數算進薪資、
       該堂無連結付款包）→ 用此對照表指定單價計入（仍 ×60%）。2026-11-06 加：吳彩足／邱玉青。
     - 其餘查無連結付款包的堂數 → 記 unknown 另報、不計入收入（補後認列）。
+    - not_in_app_names：堂費不走「公司扣課 App」的人（小叔叔、吳彩足，olan 2026-12-02）→
+      仍計入收入(counted)，但 app_counted 要扣掉；app_counted＝公司 App 實際扣課堂數。
     - ⚠️ 堂數顯示不在此排除：全部堂數用 count_sessions（不傳 skip）另算。
-    回 {gross, income(×60%), counted, free, unknown, excluded}。"""
+    回 {gross, income(×60%), counted, app_counted, free, unknown, excluded}。"""
     unit_by_pid = payment_unit_prices(payments)
     perf_prices = perf_prices or {}
     ym = f"{year:04d}-{month:02d}"
     gross = 0.0
-    counted = free = unknown = excluded = 0
+    counted = app_counted = free = unknown = excluded = 0
     for c in classes:
         if c.get("venue") != "武士" or not str(c.get("date", "")).startswith(ym):
             continue
@@ -217,9 +219,12 @@ def summarize_wushi_executed(classes, payments, year, month, id2name,
             continue
         gross += u
         counted += 1
+        if name not in not_in_app_names:
+            app_counted += 1
     gross = round(gross)
     return {"gross": gross, "income": round(gross * 0.6),
-            "counted": counted, "free": free, "unknown": unknown, "excluded": excluded}
+            "counted": counted, "app_counted": app_counted,
+            "free": free, "unknown": unknown, "excluded": excluded}
 
 
 def count_sessions_by_price(classes, payments, venue, year, month, threshold=1000):
@@ -262,6 +267,11 @@ def build_message(year, month, roulie, wushi, r_sessions, w_sessions, unresolved
     total = roulie["total"] + wushi["income"]
 
     # 柔力收入單價分段（1000 以下／以上，含套餐）；舊呼叫沒帶 price_split 就不顯示
+    # 底部堂數列：新四層口徑武士已在武士段完整呈現，底部只列柔力不重複；
+    # 舊「收款」口徑武士段無堂數，底部仍一併顯示武士。
+    sessions_line = (f"柔力：{r_sessions} 堂" if wushi.get("counted") is not None
+                     else f"柔力：{r_sessions} 堂　武士：{w_sessions} 堂")
+
     ps = roulie.get("price_split")
     split_lines = []
     if ps and ps["total"]:
@@ -282,17 +292,20 @@ def build_message(year, month, roulie, wushi, r_sessions, w_sessions, unresolved
         session_split_lines = [line]
 
     # 武士段：有 counted＝新「實際執行」口徑；沒有＝舊「收款」口徑（相容舊呼叫/測試）
+    # 四層口徑（olan 2026-12-02）：實際執行(工時,全部堂)／抽成堂數(計收入)／費用另計(排除)／
+    # APP堂數(抽成扣掉不走公司扣課App的人)。免費課併進工時、不單列。
     if wushi.get("counted") is not None:
         wushi_lines = [
             "＝武士＝",
-            f"實際執行 {wushi['counted']} 堂　${wushi['gross']:,} → 抽成 ${wushi['income']:,}（×60%）",
+            f"實際執行（工作時數）：{w_sessions} 堂",
+            f"抽成堂數：{wushi['counted']} 堂　${wushi['gross']:,} → 抽成 ${wushi['income']:,}（×60%）",
         ]
-        if wushi.get("free"):
-            wushi_lines.append(f"　免費課 {wushi['free']} 堂（算工時、不計收入）")
+        if wushi.get("excluded"):
+            wushi_lines.append(f"費用另計：{wushi['excluded']} 堂（黃誼淇／林阿姨，不計入收入）")
+        if wushi.get("app_counted") is not None:
+            wushi_lines.append(f"APP堂數：{wushi['app_counted']} 堂（抽成堂數扣小叔叔／吳彩足）")
         if wushi.get("unknown"):
             wushi_lines.append(f"　未計入 {wushi['unknown']} 堂（查無連結付款包，補後認列）")
-        if wushi.get("excluded"):
-            wushi_lines.append(f"　已排除 {wushi['excluded']} 堂（黃誼淇／林阿姨，不計入收入）")
     else:
         wushi_lines = [
             "＝武士＝",
@@ -316,7 +329,7 @@ def build_message(year, month, roulie, wushi, r_sessions, w_sessions, unresolved
         f"本月收入：${total:,}",
         "",
         "＝堂數＝",
-        f"柔力：{r_sessions} 堂　武士：{w_sessions} 堂",
+        sessions_line,
         *session_split_lines,
     ]
     msg = "\n".join(lines)
