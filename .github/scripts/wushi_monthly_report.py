@@ -153,9 +153,13 @@ def reconcile_with_app(year, month, weeks, cal_counts):
         return f"（學員App對帳略過：{ex}）"
 
 def main(year=None, month=None):
-    today = date.today()
-    year  = year or today.year
-    month = month or today.month
+    # 無指定年月＝自動排程（cron-job.org 每月 1 號觸發）→ 預設報「上個月」。
+    # 用台灣時區判斷今天，避免 runner 的 UTC 在 1 號凌晨還停在上月最後一天而算錯月份。
+    if year is None or month is None:
+        today  = datetime.now(TZ).date()
+        prev   = today.replace(day=1) - timedelta(days=1)  # 上個月最後一天
+        year   = year or prev.year
+        month  = month or prev.month
     events = fetch_events(year, month)
     # 逐週行事曆堂數，供對帳
     weeks = week_ranges(year, month)
