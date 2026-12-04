@@ -1,0 +1,37 @@
+name: Romana 存款進度對帳（每3週）
+
+on:
+  schedule:
+    - cron: '0 1 * * 5'  # 每週五 09:00 台灣時間（UTC+8）；下方 gate 只在距起始日整 3 週時才發
+  workflow_dispatch:
+
+jobs:
+  progress-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 判斷是否為對帳週（距 2026-12-04 整 3 週，容 1 天延遲）
+        id: gate
+        run: |
+          # 手動觸發一律發
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "go=1" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          ANCHOR=2026-12-04                       # 起始日（週五）
+          today=$(TZ='Asia/Taipei' date +%F)       # 以台灣日期判斷
+          a=$(date -u -d "$ANCHOR" +%s)
+          t=$(date -u -d "$today" +%s)
+          days=$(( (t - a) / 86400 ))
+          mod=$(( days % 21 ))
+          # 整 3 週（mod=0）或延遲 1 天（mod=1）才發，避免 GitHub 排程延遲誤跳
+          if [ "$days" -ge 0 ] && { [ "$mod" -eq 0 ] || [ "$mod" -eq 1 ]; }; then
+            echo "go=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=0" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 傳送 LINE 對帳提醒
+        if: steps.gate.outputs.go == '1'
+        run: |
+          curl -s -X POST https://api.line.me/v2/bot/message/push \
+            -H "Authorization: Bearer ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d '{"to": "${{ secrets.LINE_USER_ID }}", "messages": [{"type": "text", "text": "🔁 Romana 存款進度對帳（每3週）\n\n回報兩個數字給 AI 幫你對進度：\n① 美金桶餘額（培訓＋美金保單）：US$___\n② 台幣上課基金餘額：NT$___\n\n另外 Phoebe 這包還剩幾堂？一起回報，好抓下一筆 5 萬到期日。\n\n跟 AI 說「對一下 Romana 存款進度」即可。"}]}'
