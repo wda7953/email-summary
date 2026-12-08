@@ -1,0 +1,27 @@
+name: 國泰雙幣卡免年費衝刺提醒
+
+on:
+  schedule:
+    - cron: '0 1 2 1 *'  # 每年 1/2 09:00 台灣時間（UTC+8）— 年初開跑
+    - cron: '0 1 1 7 *'  # 每年 7/1 09:00 台灣時間（UTC+8）— 年中檢查
+  workflow_dispatch:
+
+jobs:
+  send-reminder:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 年初開跑提醒
+        if: github.event.schedule == '0 1 2 1 *' || github.event_name == 'workflow_dispatch'
+        run: |
+          curl -s -X POST https://api.line.me/v2/bot/message/push \
+            -H "Authorization: Bearer ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d '{"to": "${{ secrets.LINE_USER_ID }}", "messages": [{"type": "text", "text": "💳 國泰雙幣卡｜今年開跑\n\n今年起主力刷「國泰雙幣卡」，正+附卡併計衝滿 18 萬，明年才續免年費（年費 $1,800）。\n大額、固定支出優先走這張；海外美元消費單筆滿 US$20 另享回饋。\n進度查：國泰世華 App → 該卡 → 年度累積消費。"}]}'
+
+      - name: 年中檢查提醒
+        if: github.event.schedule == '0 1 1 7 *'
+        run: |
+          curl -s -X POST https://api.line.me/v2/bot/message/push \
+            -H "Authorization: Bearer ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d '{"to": "${{ secrets.LINE_USER_ID }}", "messages": [{"type": "text", "text": "💳 國泰雙幣卡｜年中檢查\n\n今年過一半了，打開國泰世華 App → 該卡 → 年度累積消費，看離 18 萬還差多少。\n沒過半的話，下半年把固定支出集中刷這張補上，明年才續免年費。"}]}'
