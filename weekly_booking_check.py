@@ -104,10 +104,6 @@ def main():
     calendar_names = [nm for (summary, kind) in raw_events
                       if (nm := extract_name(summary, kind))]
 
-    # DEBUG(鄭玲瑋漏抓排查，查完移除)
-    print("DEBUG 含鄭的原始事件:", [(s, k) for (s, k) in raw_events if "鄭" in s])
-    print("DEBUG 抽到的所有名字:", calendar_names)
-
     warnings = self_check(len(active), len(raw_events), len(calendar_names))
     result = match(active, calendar_names, aliases, pairs=pairs)
     msg = build_message(start, result, warnings, paused=paused)
