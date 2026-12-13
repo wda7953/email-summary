@@ -89,6 +89,26 @@ def main():
     start, end = window()
     print(f"核對視窗：{start.date()} ~ {(end - timedelta(days=1)).date()}")
 
+    # DEBUG 實驗(查完移除,不發 LINE)：掃所有 iCloud 行事曆，找 12/13–12/20 含「鄭」的事件在哪本
+    import caldav
+    _cl = caldav.DAVClient(url="https://caldav.icloud.com",
+                           username=os.environ["ICLOUD_USERNAME"],
+                           password=os.environ["ICLOUD_PASSWORD"])
+    for _cal in _cl.principal().calendars():
+        _nm = str(_cal.get_display_name())
+        _hits = []
+        try:
+            for _ev in _cal.search(start=start, end=end, event=True, expand=True):
+                _su = str(_ev.icalendar_component.get("SUMMARY", ""))
+                if "鄭" in _su:
+                    _ds = _ev.icalendar_component.get("DTSTART")
+                    _hits.append((_su, getattr(_ds, "dt", None)))
+        except Exception as _ex:
+            _hits = [f"ERR {_ex}"]
+        print(f"DEBUG CAL {_nm!r}: 鄭事件={_hits}")
+    print("DEBUG 掃描結束，本次不發 LINE")
+    return
+
     try:
         paused = load_paused()
         active = active_students(fetch_students(), skip=load_skip() | paused)
