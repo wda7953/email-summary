@@ -160,8 +160,9 @@ def self_check(active_count, raw_event_count, name_count):
     return w
 
 
-def build_message(start, result, warnings):
-    """組 LINE 訊息。warnings 非空時只報異常、不列漏排（避免誤報全員漏排）。"""
+def build_message(start, result, warnings, paused=()):
+    """組 LINE 訊息。warnings 非空時只報異常、不列漏排（避免誤報全員漏排）。
+    paused：暫停中的學員名字（paused_students.json），附在訊息末尾讓 olan 知道有誰在暫停。"""
     rng = format_range(start)
     lines = [f"📅 排課核對 {rng}", ""]   # 中性標題：週六/週一兩次都跑，日期已在標題，不寫死「下週」以免週一標錯
     if warnings:
@@ -183,4 +184,9 @@ def build_message(start, result, warnings):
         for cn in unmatched:
             sug = result["suggestions"].get(cn)
             lines.append(f"・「{cn}」→ 疑似 {sug}" if sug else f"・「{cn}」→ 疑似 ?")
+
+    if paused:
+        lines.append("")
+        lines.append(f"⏸ 暫停中（{len(paused)} 位，不列入核對）：")
+        lines.append("　" + "、".join(sorted(paused)))
     return "\n".join(lines)

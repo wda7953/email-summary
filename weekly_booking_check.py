@@ -90,7 +90,8 @@ def main():
     print(f"核對視窗：{start.date()} ~ {(end - timedelta(days=1)).date()}")
 
     try:
-        active = active_students(fetch_students(), skip=load_skip() | load_paused())
+        paused = load_paused()
+        active = active_students(fetch_students(), skip=load_skip() | paused)
         raw_events = fetch_calendar_events(start, end)
         aliases = load_aliases()
         pairs = load_pairs()
@@ -105,7 +106,7 @@ def main():
 
     warnings = self_check(len(active), len(raw_events), len(calendar_names))
     result = match(active, calendar_names, aliases, pairs=pairs)
-    msg = build_message(start, result, warnings)
+    msg = build_message(start, result, warnings, paused=paused)
     print(msg)
     send_line(msg)
 

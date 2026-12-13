@@ -165,6 +165,19 @@ def test_build_message_unmatched_block():
     assert "「小新媽」→ 疑似 ?" in msg
 
 
+def test_build_message_lists_paused():
+    res = {"missing": [], "unmatched": [], "suggestions": {}}
+    msg = b.build_message(date(2026, 9, 5), res, [], paused={"探長", "高珮文"})
+    assert "⏸ 暫停中（2 位" in msg
+    assert "探長" in msg and "高珮文" in msg
+
+
+def test_build_message_no_paused_block_when_empty():
+    res = {"missing": [], "unmatched": [], "suggestions": {}}
+    msg = b.build_message(date(2026, 9, 5), res, [])
+    assert "暫停中" not in msg
+
+
 def test_build_message_warnings_override():
     res = {"missing": _active(("陳麗卿", "武士")), "unmatched": [], "suggestions": {}}
     msg = b.build_message(date(2026, 9, 5), res, ["行事曆讀到 0 筆事件（iCloud/GCal 憑證可能失效）"])
