@@ -52,6 +52,8 @@ def _icloud_search_chunked(name_kw, start, end):
                 summary = str(comp.get("SUMMARY", ""))
                 dtstart = comp.get("DTSTART")
                 d = _to_taipei_date(dtstart.dt) if dtstart is not None else None
+                if any(k in summary for k in ("鄭", "林秋萍", "歐")):   # DEBUG(查完移除)
+                    print(f"DEBUG chunk {name_kw} day={day} summary={summary!r} d={d}", file=sys.stderr)
                 if d is not None and d != day:
                     continue   # 只收屬於本日子窗的，避免邊界事件被相鄰兩天各算一次
                 out.append((summary, d))
