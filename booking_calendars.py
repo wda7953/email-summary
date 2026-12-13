@@ -8,7 +8,7 @@
 import os
 import re
 import sys
-from datetime import datetime, date as _date
+from datetime import datetime, date as _date, timedelta
 
 import caldav
 import pytz
@@ -33,14 +33,36 @@ def _icloud_cal(name_kw):
     return cal
 
 
-def _icloud_summaries(name_kw, start, end):
+def _icloud_search_chunked(name_kw, start, end):
+    """逐日對 iCloud 行事曆 search(expand=True) 再合併，回 [(summary, 台灣date)]。
+
+    背景（同武士報告 a421867 的逐週查）：某堂週期課只要被逐堂改過時間/取消
+    (recurrence override)，iCloud 對整段一次 expand 就會連整條系列一起靜默漏掉
+    （2026-12 鄭玲瑋 12/16 課、2026-10 孫淑英事件）；縮小到單日查就正常。
+    每筆事件只歸入其台灣日期所屬的那一天子窗 → 天然去重、不漏、不重複。"""
+    cal = _icloud_cal(name_kw)
     out = []
-    for ev in _icloud_cal(name_kw).search(start=start, end=end, event=True, expand=True):
-        try:
-            out.append(str(ev.icalendar_component.get("SUMMARY", "")))
-        except Exception as ex:
-            print(f"略過 iCloud 事件（{name_kw}）：{ex}", file=sys.stderr)
+    cur = start
+    while cur < end:
+        nxt = min(cur + timedelta(days=1), end)
+        day = cur.astimezone(TZ).date()
+        for ev in cal.search(start=cur, end=nxt, event=True, expand=True):
+            try:
+                comp = ev.icalendar_component
+                summary = str(comp.get("SUMMARY", ""))
+                dtstart = comp.get("DTSTART")
+                d = _to_taipei_date(dtstart.dt) if dtstart is not None else None
+                if d is not None and d != day:
+                    continue   # 只收屬於本日子窗的，避免邊界事件被相鄰兩天各算一次
+                out.append((summary, d))
+            except Exception as ex:
+                print(f"略過 iCloud 事件（{name_kw}）：{ex}", file=sys.stderr)
+        cur = nxt
     return out
+
+
+def _icloud_summaries(name_kw, start, end):
+    return [s for (s, _d) in _icloud_search_chunked(name_kw, start, end)]
 
 
 def _gcal_items(start, end):
@@ -84,18 +106,8 @@ def _to_taipei_date(dt):
 
 
 def _icloud_events_dated(name_kw, start, end):
-    """同 _icloud_summaries，但每筆回 (summary, 台灣date)。"""
-    out = []
-    for ev in _icloud_cal(name_kw).search(start=start, end=end, event=True, expand=True):
-        try:
-            comp = ev.icalendar_component
-            summary = str(comp.get("SUMMARY", ""))
-            dtstart = comp.get("DTSTART")
-            d = _to_taipei_date(dtstart.dt) if dtstart is not None else None
-            out.append((summary, d))
-        except Exception as ex:
-            print(f"略過 iCloud 事件（{name_kw}）：{ex}", file=sys.stderr)
-    return out
+    """同 _icloud_summaries，但每筆回 (summary, 台灣date)。逐日查（見 _icloud_search_chunked）。"""
+    return _icloud_search_chunked(name_kw, start, end)
 
 
 def _gcal_events_dated(start, end):
