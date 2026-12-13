@@ -7,7 +7,8 @@
 import re
 from datetime import timedelta
 
-# 這三人不用每週排（olan 2026-09-04 指定）
+# 保底名單（正式清單在 booking_skip_students.json）：週六固定上、行事曆記成「Olan」區塊、
+# 抓不到個別名字故跳過。json 讀不到時才用這份。暫停中的人另見 paused_students.json。
 SKIP_STUDENTS = frozenset({"仁哥", "六哥", "蔡如斐"})
 
 # 非學員標題雜訊：只有打掃不算學員預約（x 開頭課照上、只是不計業績，見 extract_name）

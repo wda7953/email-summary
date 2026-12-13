@@ -38,7 +38,10 @@ def load_aliases():
 
 
 def load_skip():
-    """讀不用每週排的學員清單（booking_skip_students.json），資料化維護，不用改 code。
+    """讀跳過核對的學員清單（booking_skip_students.json），資料化維護，不用改 code。
+    用途：每週六固定上課、但行事曆記成一塊「Olan 3:30–7:30」區塊、沒寫個別名字，
+    核對抓不到名字會誤報漏排，故跳過（仁哥／六哥／蔡如斐／淑華姊／順哥）。
+    暫時停課但還有堂數的人不放這裡，放 paused_students.json（見 load_paused）。
     檔案不存在時退回 booking_check.SKIP_STUDENTS 當保底。"""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "booking_skip_students.json")
     try:
@@ -46,6 +49,18 @@ def load_skip():
             return set(json.load(f))
     except FileNotFoundError:
         return SKIP_STUDENTS
+
+
+def load_paused():
+    """讀暫停學員清單（paused_students.json）：還有剩餘堂數、只是暫時停課的在線學員，
+    核對時一併跳過、不報漏排；復課時把名字刪掉即可。檔案不存在時回空集合。
+    與 load_skip()（週六 Olan 區塊固定班）語意分開，方便日後追誰在暫停。"""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "paused_students.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            return set(json.load(f))
+    except FileNotFoundError:
+        return set()
 
 
 def load_pairs():
@@ -75,7 +90,7 @@ def main():
     print(f"核對視窗：{start.date()} ~ {(end - timedelta(days=1)).date()}")
 
     try:
-        active = active_students(fetch_students(), skip=load_skip())
+        active = active_students(fetch_students(), skip=load_skip() | load_paused())
         raw_events = fetch_calendar_events(start, end)
         aliases = load_aliases()
         pairs = load_pairs()

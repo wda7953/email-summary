@@ -20,8 +20,14 @@ def test_window_uses_check_start_override(monkeypatch):
 
 def test_load_skip_reads_json_file():
     skip = wbc.load_skip()
-    assert "小丘" in skip
+    assert "仁哥" in skip
     assert "順哥" in skip
+
+
+def test_load_paused_reads_json_file():
+    paused = wbc.load_paused()
+    assert "探長" in paused
+    assert "黃祺恩" in paused
 
 
 def test_load_pairs_reads_json_file():
