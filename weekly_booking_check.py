@@ -101,6 +101,31 @@ def main():
         send_line(f"⚠️ 排課核對執行失敗，請查 GitHub Actions log：\n{ex}")
         raise
 
+    # DEBUG 實驗(查完移除)：測武士行事曆不同視窗寬度能否展開 12/16 鄭鄭的 override
+    import booking_calendars as _bc
+    from datetime import datetime as _dt
+    _cal = _bc._icloud_cal("武士")
+    def _probe(label, s, e):
+        hits = []
+        for ev in _cal.search(start=s, end=e, event=True, expand=True):
+            try:
+                su = str(ev.icalendar_component.get("SUMMARY", ""))
+                if "鄭" in su:
+                    ds = ev.icalendar_component.get("DTSTART")
+                    hits.append((su, getattr(ds, "dt", None)))
+            except Exception:
+                pass
+        print(f"DEBUG probe {label}: 鄭事件={hits}")
+    _mk = lambda y, mo, da: TZ.localize(_dt(y, mo, da, 0, 0))
+    _probe("8天 12/13-12/21", _mk(2026,12,13), _mk(2026,12,21))
+    _probe("7天 12/13-12/20", _mk(2026,12,13), _mk(2026,12,20))
+    _probe("1天 12/16-12/17", _mk(2026,12,16), _mk(2026,12,17))
+    _probe("3天 12/15-12/18", _mk(2026,12,15), _mk(2026,12,18))
+    _probe("7天 12/16-12/23", _mk(2026,12,16), _mk(2026,12,23))
+    _probe("整月 12/01-12/31", _mk(2026,12,1), _mk(2026,12,31))
+    print("DEBUG 實驗結束，本次不發 LINE")
+    return
+
     calendar_names = [nm for (summary, kind) in raw_events
                       if (nm := extract_name(summary, kind))]
 
